@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Charak Pharma Learning - Admin Portal</title>
+<style>
+  /* Two division palettes. Pharma = calm blue, Phytonova = fresh green. Each has a dark variant. */
+  :root, [data-div="pharma"]{
+    --accent:#2b6cb0; --accent-ink:#ffffff; --accent-soft:#e4eefa; --accent-line:#b5cfe9;
+    --side:#16324f; --side-text:#e1ecf7; --side-mute:#9db7d0; --side-on:#25496f; --side-line:rgba(255,255,255,.14);
+    --paper:#f3f6fa; --card:#ffffff; --line:#d8e1ec; --text:#18222e; --muted:#586878;
+  }
+  [data-div="phyto"]{
+    --accent:#277a55; --accent-ink:#ffffff; --accent-soft:#e1f3e9; --accent-line:#b4dcc5;
+    --side:#17402f; --side-text:#e0f2e8; --side-mute:#9fc7b3; --side-on:#245b44; --side-line:rgba(255,255,255,.14);
+    --paper:#f2f8f4; --card:#ffffff; --line:#d3e5da; --text:#16231d; --muted:#53695d;
+  }
+  @media (prefers-color-scheme: dark){
+    :root, [data-div="pharma"]{
+      --accent:#74b4ee; --accent-ink:#06182a; --accent-soft:#18293c; --accent-line:#2f4b69;
+      --side:#0c1a2a; --side-text:#e2edf8; --side-mute:#8fa8c0; --side-on:#1b3550; --side-line:rgba(255,255,255,.1);
+      --paper:#0f1925; --card:#152233; --line:#25394f; --text:#e6eef7; --muted:#9db0c4;
+    }
+    [data-div="phyto"]{
+      --accent:#62c997; --accent-ink:#06241a; --accent-soft:#15291f; --accent-line:#2b5140;
+      --side:#0a1f16; --side-text:#e3f2ea; --side-mute:#8fb5a2; --side-on:#17382a; --side-line:rgba(255,255,255,.1);
+      --paper:#0d1913; --card:#13251c; --line:#23402f; --text:#e5f1ea; --muted:#98b3a5;
+    }
+  }
+  :root{
+    --ok:#1b7f3b; --okbg:#e5f4ea; --warn:#7d5200; --warnbg:#fff2d2; --bad:#b3261e; --badbg:#fce9e7;
+    --serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --ok:#6fd696; --okbg:#10281a; --warn:#f0c15a; --warnbg:#2d2410; --bad:#ff8f86; --badbg:#321816; }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--paper);color:var(--text);font:15px/1.5 var(--sans)}
+  @media (prefers-reduced-motion: no-preference){ body{transition:background .25s} }
+  h1,h2,h3{font-family:var(--serif);font-weight:700;letter-spacing:-.01em;margin:0}
+  a{color:var(--accent)}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+  .hide{display:none!important}
+  .muted{color:var(--muted);font-size:13px}
+  .pw{font-family:ui-monospace,Menlo,Consolas,monospace}
+
+  /* ---------- sign-in ---------- */
+  #loginView{min-height:100vh;display:grid;grid-template-columns:minmax(320px,5fr) minmax(320px,4fr)}
+  .brandpane{background:var(--side);color:var(--side-text);padding:48px clamp(24px,5vw,72px);display:flex;flex-direction:column;justify-content:space-between;gap:40px}
+  .brandpane .org{font-size:15px;color:var(--side-mute)}
+  .brandpane h1{font-size:clamp(34px,4.6vw,56px);line-height:1.05;color:#fff;margin:14px 0 14px;max-width:11ch}
+  .brandpane p.lead{margin:0;color:var(--side-text);max-width:38ch;font-size:16px;opacity:.9}
+  .apps{list-style:none;margin:0;padding:0;max-width:440px}
+  .apps li{display:grid;grid-template-columns:14px 1fr auto;gap:14px;align-items:baseline;padding:16px 0;border-top:1px solid var(--side-line)}
+  .apps li:last-child{border-bottom:1px solid var(--side-line)}
+  .apps b{font-family:var(--serif);font-size:22px;font-weight:700;color:#fff}
+  .apps span.st{font-size:13px;color:var(--side-mute)}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+  .dot.live{background:#58d68d;box-shadow:0 0 0 3px rgba(88,214,141,.22)}
+  .dot.off{background:transparent;border:2px solid #8aa0b5}
+  .brandpane small{color:var(--side-mute)}
+  .formpane{display:flex;align-items:center;justify-content:center;padding:32px 24px}
+  .signin{width:100%;max-width:380px}
+  .signin h2{font-size:28px;margin-bottom:4px}
+  .signin p.sub{margin:0 0 18px;color:var(--muted)}
+  @media (max-width:820px){
+    #loginView{grid-template-columns:1fr}
+    .brandpane{padding:28px 20px;gap:24px}
+    .brandpane h1{max-width:none}
+  }
+
+  /* ---------- fields & buttons ---------- */
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+  input[type=text],input[type=email],input[type=password],input[type=search]{
+    width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:9px 14px}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+  button.danger{background:var(--bad);color:#fff;border-color:var(--bad);font-weight:600}
+  button.small{padding:4px 10px;font-size:13px}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .row>.grow{flex:1;min-width:200px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+  @media (max-width:640px){.grid2{grid-template-columns:1fr}}
+  .msg{border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px}
+  .msg.ok{background:var(--okbg);color:var(--ok)} .msg.warn{background:var(--warnbg);color:var(--warn)} .msg.bad{background:var(--badbg);color:var(--bad)}
+
+  /* ---------- welcome: greeting + division choice ---------- */
+  #welcomeView{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;gap:14px}
+  .greet{width:100%;max-width:720px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(22px,4vw,40px);box-shadow:0 10px 30px rgba(20,40,70,.07)}
+  .greet .when{color:var(--muted);font-size:14px;margin-bottom:6px}
+  .greet h1{font-size:clamp(30px,5vw,44px);line-height:1.1}
+  .greet h1 em{font-style:normal;color:var(--accent)}
+  .greet p.ask{margin:10px 0 22px;font-size:18px;color:var(--muted)}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:600px){.tiles{grid-template-columns:1fr}}
+  .tile{text-align:left;display:grid;gap:4px;padding:18px 18px 16px;border-radius:14px;border:2px solid var(--accent-line);background:var(--accent-soft);color:var(--text)}
+  .tile:hover:not(:disabled){border-color:var(--accent);transform:translateY(-1px)}
+  .tile .tn{font-family:var(--serif);font-size:28px;font-weight:700;color:var(--accent);line-height:1.1}
+  .tile .ta{font-size:14px;color:var(--text)}
+  .tile .ts{font-size:13px;color:var(--muted);margin-top:6px;display:flex;gap:8px;align-items:center}
+  @media (prefers-reduced-motion: no-preference){ .tile{transition:transform .12s,border-color .12s} }
+  #welcomeOut{background:transparent;border:none;color:var(--muted);padding:6px 10px;text-decoration:underline}
+
+  /* ---------- portal: left menu + content ---------- */
+  #portalView{min-height:100vh;display:grid;grid-template-columns:272px 1fr}
+  #side{background:var(--side);color:var(--side-text);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+  .sidehead{padding:22px 20px 18px;border-bottom:1px solid var(--side-line)}
+  .sidehead .org{font-size:12px;color:var(--side-mute);margin-bottom:8px}
+  .sidehead .divname{font-family:var(--serif);font-size:34px;line-height:1.05;font-weight:700;color:#fff;word-break:break-word}
+  .sidehead .divapp{font-size:13px;color:var(--side-mute);margin-top:4px}
+  .sidehead button{margin-top:12px;background:transparent;color:var(--side-text);border-color:var(--side-line);padding:5px 12px;font-size:13px}
+  .sidehead button:hover:not(:disabled){border-color:#fff}
+  #menuBtn{display:none}
+  nav.menu{padding:12px 10px;display:grid;gap:2px;flex:1;align-content:start}
+  .navi{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:var(--side-text);text-decoration:none;font-size:15px;border:0;background:transparent;width:100%;text-align:left}
+  a.navi:hover{background:var(--side-on)}
+  .navi.on{background:var(--side-on);font-weight:700;box-shadow:inset 3px 0 0 var(--accent)}
+  .navi.soon{color:var(--side-mute);cursor:default}
+  .navi .badge{margin-left:auto;font-size:11px;color:var(--side-mute)}
+  .sidefoot{padding:14px 20px;border-top:1px solid var(--side-line);font-size:13px;color:var(--side-mute);display:grid;gap:8px}
+  .sidefoot button{background:transparent;color:var(--side-text);border-color:var(--side-line);padding:6px 12px;justify-self:start}
+  .sidefoot button:hover:not(:disabled){border-color:#fff}
+  .main{min-width:0}
+  .topline{display:flex;align-items:center;gap:12px;padding:12px clamp(16px,3vw,36px);border-bottom:1px solid var(--line);background:var(--card)}
+  .chip{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:3px 12px 3px 8px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:14px;border:1px solid var(--accent-line)}
+  .chip i{width:9px;height:9px;border-radius:50%;background:var(--accent);display:inline-block}
+  .topline .where{color:var(--muted);font-size:14px}
+  .wrap{max-width:980px;padding:26px clamp(16px,3vw,36px) 56px}
+  .hero{border-left:6px solid var(--accent);background:var(--accent-soft);border-radius:0 14px 14px 0;padding:20px 24px;margin-bottom:22px}
+  .hero h2{font-size:clamp(34px,5vw,52px);line-height:1.05;color:var(--accent)}
+  .hero p{margin:6px 0 0;color:var(--muted)}
+  .home h3.list{font-size:20px;margin-bottom:10px}
+  .mods{border-top:1px solid var(--line)}
+  .mod{display:grid;grid-template-columns:44px 1fr auto;gap:16px;align-items:center;padding:18px 6px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+  a.mod:hover{background:var(--accent-soft)}
+  .mod .mono{width:44px;height:44px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-family:var(--serif);font-size:22px;font-weight:700}
+  .mod.disabled .mono{background:var(--accent-soft);color:var(--muted)}
+  .mod .mtext{display:grid;gap:2px}
+  .mod .mtext b{font-size:16px}
+  .mod .mtext span{color:var(--muted);font-size:14px;max-width:60ch}
+  .mod.disabled .mtext b{color:var(--muted);font-weight:600}
+  .mstate{font-size:13px;white-space:nowrap}
+  .mstate.go{color:var(--accent);font-weight:700}
+  .mstate.soon{color:var(--muted)}
+  h2.view{font-size:26px;margin-bottom:14px}
+  @media (prefers-reduced-motion: no-preference){ a.mod,a.navi{transition:background .12s} }
+
+  @media (max-width:820px){
+    #portalView{grid-template-columns:1fr}
+    #side{position:static;height:auto;overflow:visible}
+    .sidehead{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:14px 16px}
+    .sidehead .org{display:none}
+    .sidehead .divname{font-size:26px}
+    .sidehead .divapp{grid-column:1}
+    .sidehead #changeDiv{grid-column:1;justify-self:start;margin-top:6px}
+    #menuBtn{display:inline-block;grid-column:2;grid-row:1 / span 3;background:transparent;color:var(--side-text);border-color:var(--side-line)}
+    #side nav.menu,#side .sidefoot{display:none}
+    #side.open nav.menu,#side.open .sidefoot{display:grid}
+  }
+
+  /* ---------- generate module ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+  .card h3{font-size:18px;margin-bottom:10px}
+  .tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+  .tabs button{border-radius:999px}
+  .tabs button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .hit{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px}
+  .hit small{color:var(--muted);display:block}
+  .tag{display:inline-block;font-size:11px;border-radius:10px;padding:1px 8px;border:1px solid var(--line);color:var(--muted);margin-left:6px}
+  dl{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;margin:0}
+  dt{color:var(--muted)} dd{margin:0;word-break:break-word}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600}
+  tr.undone td{color:var(--muted)}
+  tr.undone td.nm{text-decoration:line-through}
+  .overflow{overflow-x:auto}
+  .check{display:flex;gap:8px;align-items:flex-start;margin:8px 0;color:var(--text);font-size:14px}
+  .check input{margin-top:3px}
+  .undobox{display:grid;gap:6px;min-width:190px}
+  .undobox .row{gap:6px}
+</style>
+
+</head>
+<body>
+
+<!-- ================= Sign in ================= -->
+<div id="loginView" class="hide">
+  <aside class="brandpane">
+    <div>
+      <div class="org">Charak Pharma Pvt Ltd</div>
+      <h1>Learning admin portal</h1>
+      <p class="lead">Manage the Charak Pharma learning apps from one place.</p>
+    </div>
+    <ul class="apps" aria-label="Apps managed from this portal">
+      <li><span class="dot off" id="pgcDot" aria-hidden="true"></span><b>Pharma Game Changer</b><span class="st" id="pgcStatus">Checking</span></li>
+      <li><span class="dot off" aria-hidden="true"></span><b>Phytonova</b><span class="st">Not connected yet</span></li>
+    </ul>
+    <small>For NTM and ZTM accounts only.</small>
+  </aside>
+  <section class="formpane">
+    <form id="loginForm" class="signin" autocomplete="on">
+      <h2>Sign in</h2>
+      <p class="sub">Use the admin e-mail and password you were given.</p>
+      <label for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <div id="loginMsg"></div>
+      <p><button class="primary" type="submit" id="loginBtn" style="width:100%">Sign in</button></p>
+    </form>
+  </section>
+</div>
+
+<!-- ================= Welcome: greeting + choose division ================= -->
+<div id="welcomeView" class="hide">
+  <section class="greet" aria-labelledby="greetHello">
+    <div class="when" id="greetDate"></div>
+    <h1 id="greetHello"></h1>
+    <p class="ask">Which division do you want to work on today?</p>
+    <div class="tiles" id="tiles" role="group" aria-label="Division"></div>
+  </section>
+  <button id="welcomeOut" type="button">Sign out</button>
+</div>
+
+<!-- ================= Portal: menu on the left ================= -->
+<div id="portalView" class="hide">
+  <aside id="side">
+    <div class="sidehead">
+      <div class="org">Charak Pharma · Admin portal</div>
+      <div class="divname" id="sideDiv"></div>
+      <div class="divapp" id="sideApp"></div>
+      <button id="changeDiv" type="button">Change division</button>
+      <button id="menuBtn" type="button" aria-expanded="false" aria-controls="sideNav">Menu</button>
+    </div>
+    <nav class="menu" id="sideNav" aria-label="Functions"></nav>
+    <div class="sidefoot">
+      <div id="who"></div>
+      <button id="signOut" type="button">Sign out</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topline">
+      <span class="chip"><i aria-hidden="true"></i><span id="chipDiv"></span></span>
+      <span class="where" id="where"></span>
+    </div>
+    <main class="wrap">
+      <!-- Home -->
+      <section data-view="home" class="home">
+        <div class="hero">
+          <h2 id="heroDiv"></h2>
+          <p id="heroApp"></p>
+        </div>
+        <h3 class="list">Functions</h3>
+        <div id="moduleList" class="mods"></div>
+      </section>
+
+      <!-- Function: generate user ID & password -->
+      <section data-view="generate" class="hide">
+        <h2 class="view">Generate user ID &amp; password</h2>
+        <div class="tabs">
+          <button id="tabReplace" class="on" type="button">New login</button>
+          <button id="tabHistory" type="button">History</button>
+        </div>
+
+        <div id="paneReplace">
+          <div class="card">
+            <h3>1. Find the person he replaces</h3>
+            <form id="searchForm" class="row">
+              <div class="grow">
+                <label for="q">Name, mobile number (username) or H.Q.</label>
+                <input id="q" type="search" placeholder="e.g. 9411423380 or BAREILLY" minlength="2" required>
+              </div>
+              <button class="primary" type="submit">Search</button>
+            </form>
+            <div id="searchMsg"></div>
+            <div id="hits"></div>
+          </div>
+
+          <div id="editCard" class="card hide">
+            <h3>2. Enter the new person's details</h3>
+            <div class="msg warn">The new login is written on <b>this same row</b>. No new row is created.</div>
+            <dl id="current"></dl>
+
+            <div class="grid2">
+              <div><label for="nUser">New username (10-digit mobile)</label>
+                <input id="nUser" type="text" inputmode="numeric" maxlength="10" autocomplete="off"></div>
+              <div><label for="nPass">New password</label>
+                <input id="nPass" type="text" class="pw" maxlength="32" autocomplete="off"></div>
+              <div><label for="nName">New name</label>
+                <input id="nName" type="text" maxlength="80" autocomplete="off"></div>
+              <div><label for="nEmail">New e-mail</label>
+                <input id="nEmail" type="email" maxlength="120" autocomplete="off"></div>
+            </div>
+            <p class="row" style="margin:12px 0 0;align-items:center">
+              <button type="button" id="genPass">Generate password</button>
+              <span class="muted">Optional. Fills the New password box with a random 4-digit password.</span>
+            </p>
+
+            <div id="teamBox" class="hide">
+              <label>Team rows</label>
+              <label class="check"><input type="checkbox" id="asmTeam">
+                <span>Also change <b>ASM name and e-mail</b> on every row that lists the old person as ASM</span></label>
+              <label class="check"><input type="checkbox" id="rsmTeam">
+                <span>Also change <b>RSM name and e-mail</b> on every row that lists the old person as RSM</span></label>
+              <div class="muted" id="teamHint"></div>
+            </div>
+
+            <div id="formMsg"></div>
+            <p class="row">
+              <button type="button" id="previewBtn" class="primary">Check changes</button>
+              <button type="button" id="cancelBtn">Cancel</button>
+              <button type="button" id="leftBtn" class="danger" style="margin-left:auto">Mark as left (make VACANT)</button>
+            </p>
+            <div class="muted">Use <b>Mark as left</b> when this person has gone and nobody has joined yet. The row becomes <b>VACANT&lt;number&gt;</b> / password <b>VACANT</b> / name <b>VACANT-&lt;H.Q.&gt;</b>, is switched off, and gets no e-mails. When a new person joins, search that H.Q. and use <b>New login</b> on the VACANT row.</div>
+          </div>
+
+          <div id="confirmCard" class="card hide">
+            <h3>3. Confirm</h3>
+            <div id="confirmBody"></div>
+            <p class="row">
+              <button type="button" id="confirmBtn" class="danger">Confirm and send e-mail</button>
+              <button type="button" id="backBtn">Back</button>
+            </p>
+          </div>
+
+          <div id="resultCard" class="card hide">
+            <h3>Result</h3>
+            <div id="resultBody"></div>
+            <p class="row">
+              <button type="button" id="resendBtn" class="hide">Send e-mail again</button>
+              <button type="button" id="doneBtn" class="primary">Generate another</button>
+            </p>
+          </div>
+        </div>
+
+        <div id="paneHistory" class="hide">
+          <div class="card">
+            <h3>Recent logins generated</h3>
+            <p class="muted" style="margin:0 0 8px">Made a mistake? Use <b>Undo</b> to put the old person's login back exactly as it was. Undo does not send any e-mail.</p>
+            <div id="historyMsg"></div>
+            <div class="overflow"><table id="historyTable" class="hide">
+              <thead><tr><th>When</th><th>By</th><th>Post</th><th>Old</th><th>New</th><th>Team rows</th><th>E-mail</th><th>Undo</th></tr></thead>
+              <tbody></tbody></table></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+/* ============ CONFIG - fill these three values ============ */
+const SUPABASE_URL    = 'https://pjefycpryziesbnwftqo.supabase.co';        // https://xxxx.supabase.co
+const SUPABASE_KEY    = 'sb_publishable_bIyjK3mWjiCbCrzOASiFaQ_WTh_q71z';     // publishable / anon key ONLY
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9GASwMUNXXP81E7VKFGYQfU3hEFfhm-dJ6gUMCHe9ll-mNv06gpAcmMipEx_aVnuZ/exec';// .../exec
+/* ========================================================== */
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
+        integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
+        crossorigin="anonymous"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+
+  /* ---------- tiny safe DOM helpers (never innerHTML with data) ---------- */
+  function el(tag, props, kids) {
+    const n = document.createElement(tag);
+    Object.entries(props || {}).forEach(([k, v]) => {
+      if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+    });
+    (kids || []).forEach((c) => n.append(c));
+    return n;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function say(target, kind, text) {
+    clear(target);
+    if (text) target.append(el('div', { class: 'msg ' + kind, text }));
+  }
+
+  const ERR = {
+    not_authorized: 'This account is not allowed to use the admin site.',
+    not_authorized_for_this_user: 'You are not allowed to change this person.',
+    user_not_found: 'That person no longer exists. Search again.',
+    username_taken: 'That mobile number is already used by another login.',
+    bad_username: 'Username must be exactly 10 digits.',
+    bad_password: 'Password must be 4 to 32 characters.',
+    bad_name: 'Please enter the new name (2 to 80 characters).',
+    bad_email: 'Please enter a valid e-mail address.',
+    already_vacant: 'This row is already VACANT. Use New login to fill it.',
+    nothing_to_restore: 'This VACANT row was not made by this site, so there is nobody to bring back. Use New login to fill it.',
+    query_too_short: 'Type at least 2 characters to search.',
+    newer_change_exists: 'This person was changed again afterwards. Undo the newer change first.',
+    already_undone: 'This change was already undone.',
+    username_in_use: 'The old mobile number is now used by another login, so this cannot be undone.',
+    cannot_undo_old_entry: 'This is an older entry made before Undo existed, so it cannot be undone.',
+    replacement_not_found: 'That history entry was not found. Refresh the History tab.'
+  };
+  function friendly(e) {
+    const m = (e && e.message) ? String(e.message) : String(e || '');
+    if (/failed to fetch|networkerror|network request|load failed/i.test(m)) return 'Could not reach Supabase. Check the internet connection and try again.';
+    if (/could not find the function|PGRST202/i.test(m)) return 'The admin functions are not installed in Supabase yet. Run admin_replacement.sql in the Supabase SQL Editor.';
+    for (const k of Object.keys(ERR)) if (m.includes(k)) return ERR[k];
+    return 'Something went wrong: ' + m;
+  }
+
+  /* ---------- connection check (the page always opens; problems are reported on Sign in) ---------- */
+  const configured = !/PASTE-YOUR/.test(SUPABASE_URL + SUPABASE_KEY) && /^https:\/\/\S+$/.test(SUPABASE_URL);
+  const libLoaded = typeof window.supabase !== 'undefined';
+  const sb = (configured && libLoaded)
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } })
+    : null;
+
+  (function paintStatus() {
+    const ok = configured && libLoaded;
+    $('pgcStatus').textContent = ok ? 'Configured' : 'Not set up';
+    $('pgcDot').className = 'dot ' + (ok ? 'live' : 'off');
+  })();
+
+  /** Returns a plain-language problem, or null when sign-in can be attempted. */
+  function connectionProblem() {
+    if (navigator.onLine === false) return 'No internet connection. Connect to the internet and try again.';
+    if (!libLoaded) return 'The Supabase library could not be loaded. Check the internet connection, then reload this page.';
+    if (!configured) return 'Supabase is not configured. Open index.html and set SUPABASE_URL and SUPABASE_KEY (and APPS_SCRIPT_URL) at the top of the first script.';
+    return null;
+  }
+  const UNREACHABLE = 'Could not reach Supabase. Check the internet connection, and that SUPABASE_URL in index.html is correct.';
+  function describeAuthError(error) {
+    const m = String((error && error.message) || '').toLowerCase();
+    const st = error && error.status;
+    if (/email not confirmed/.test(m)) return 'This admin account is not confirmed yet. Confirm it in Supabase Authentication.';
+    if (/invalid login credentials|invalid_grant/.test(m)) return 'Wrong e-mail or password.';
+    if (st === 401 || /invalid api key|no api key/.test(m)) return 'Supabase rejected the key. Check SUPABASE_KEY in index.html (use the publishable key).';
+    if (st === 429) return 'Too many attempts. Wait a minute and try again.';
+    if (!st || /failed to fetch|networkerror|network request|load failed|fetch/.test(m) || (error && error.name === 'AuthRetryableFetchError')) return UNREACHABLE;
+    return 'Sign-in failed: ' + (error && error.message ? error.message : 'unknown error');
+  }
+
+  /* ---------- state ---------- */
+  let me = null, picked = null, previewKey = null, lastResult = null;
+
+  function show(id, on) { $(id).classList.toggle('hide', !on); }
+
+
+  /* ---------- divisions, modules and routing ---------- */
+  const DIVISIONS = [
+    { id: 'pharma', name: 'Pharma',    app: 'Pharma Game Changer app', ready: true,  note: 'Ready' },
+    { id: 'phyto',  name: 'Phytonova', app: 'Phytonova app',           ready: false, note: 'Not connected yet' }
+  ];
+  // To add a function to the portal: add one row here and one <section data-view="id"> below.
+  const MODULES = [
+    { id: 'generate', mark: 'G', title: 'Generate user ID & password', divs: ['pharma'], ready: true,
+      desc: 'Give a new team member a username and password on the row of the person he replaces.' },
+    { id: 'quiz',  mark: 'Q', title: 'Take quiz',       divs: ['pharma'], ready: false },
+    { id: 'track', mark: 'D', title: 'Track user data', divs: ['pharma'], ready: false }
+  ];
+  let division = null;                      // chosen division id, null = show the greeting card
+
+  function readDiv() { try { return sessionStorage.getItem('pgc_admin_div'); } catch (e) { return null; } }
+  function storeDiv(v) { try { if (v) sessionStorage.setItem('pgc_admin_div', v); else sessionStorage.removeItem('pgc_admin_div'); } catch (e) { /* private mode */ } }
+  function divInfo(id) { return DIVISIONS.find((d) => d.id === id); }
+  function setTheme(id) { document.documentElement.setAttribute('data-div', id || 'pharma'); }
+  function screen(name) { show('loginView', name === 'login'); show('welcomeView', name === 'welcome'); show('portalView', name === 'portal'); }
+  function showLogin() { division = null; setTheme('pharma'); screen('login'); }
+
+  function greetingFor(d) {
+    const h = d.getHours();
+    return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : 'Good evening';
+  }
+  function firstName() {
+    const raw = (me && (me.full_name || String(me.email || '').split('@')[0])) || '';
+    const w = raw.trim().split(/\s+/)[0] || '';
+    return w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : '';
+  }
+
+  function showWelcome() {
+    division = null; storeDiv(null); setTheme('pharma');
+    const now = new Date();
+    const h = $('greetHello'); clear(h);
+    h.append(greetingFor(now) + (firstName() ? ', ' : '.'));
+    if (firstName()) h.append(el('em', { text: firstName() }), '.');
+    $('greetDate').textContent = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    const box = $('tiles'); clear(box);
+    DIVISIONS.forEach((d) => {
+      const t = el('button', { type: 'button', class: 'tile', 'data-div': d.id }, [
+        el('span', { class: 'tn', text: d.name }),
+        el('span', { class: 'ta', text: d.app }),
+        el('span', { class: 'ts' }, [el('span', { class: 'dot ' + (d.ready ? 'live' : 'off'), 'aria-hidden': 'true' }), d.note])
+      ]);
+      t.addEventListener('click', () => chooseDivision(d.id));
+      box.append(t);
+    });
+    screen('welcome');
+    window.scrollTo(0, 0);
+  }
+
+  function chooseDivision(id) {
+    const d = divInfo(id); if (!d) { showWelcome(); return; }
+    division = id; storeDiv(id); setTheme(id);
+    $('sideDiv').textContent = d.name; $('sideApp').textContent = d.app;
+    $('chipDiv').textContent = d.name; $('heroDiv').textContent = d.name; $('heroApp').textContent = d.app;
+    $('who').textContent = (me.full_name || me.email) + ' · ' + me.role;
+    screen('portal');
+    if (!location.hash || location.hash === '#/') route(); else location.hash = '#/';
+  }
+
+  function visibleModules() { return MODULES.filter((m) => m.divs.includes(division)); }
+
+  function renderMenu(activeId) {
+    const nav = $('sideNav'); clear(nav);
+    nav.append(el('a', { class: 'navi' + (!activeId ? ' on' : ''), href: '#/' }, [el('span', { text: 'Home' })]));
+    visibleModules().forEach((m) => {
+      if (m.ready) nav.append(el('a', { class: 'navi' + (m.id === activeId ? ' on' : ''), href: '#/' + m.id }, [el('span', { text: m.title })]));
+      else nav.append(el('div', { class: 'navi soon', 'aria-disabled': 'true' }, [el('span', { text: m.title }), el('span', { class: 'badge', text: 'soon' })]));
+    });
+    const d = divInfo(division);
+    if (d && !d.ready) nav.append(el('div', { class: 'navi soon', 'aria-disabled': 'true' }, [el('span', { text: 'Functions' }), el('span', { class: 'badge', text: 'not connected' })]));
+  }
+
+  function renderHome() {
+    const list = $('moduleList'); clear(list);
+    const d = divInfo(division);
+    if (d && !d.ready) {
+      list.append(el('div', { class: 'msg warn', text: d.name + ' is not connected to this portal yet. Its functions will appear here once it is set up.' }));
+      return;
+    }
+    visibleModules().forEach((m) => {
+      const inner = [
+        el('span', { class: 'mono', text: m.mark || m.title.charAt(0) }),
+        el('span', { class: 'mtext' }, [
+          el('b', { text: m.title }),
+          m.desc ? el('span', { text: m.desc }) : ''
+        ]),
+        el('span', { class: 'mstate ' + (m.ready ? 'go' : 'soon'), text: m.ready ? 'Open' : 'Coming soon' })
+      ];
+      if (m.ready) list.append(el('a', { class: 'mod', href: '#/' + m.id }, inner));
+      else list.append(el('div', { class: 'mod disabled', 'aria-disabled': 'true' }, inner));
+    });
+  }
+
+  function route() {
+    if (!me || !division) return;
+    const id = (location.hash.match(/^#\/([a-z]+)/) || [])[1];
+    const mod = visibleModules().find((m) => m.id === id && m.ready);
+    document.querySelectorAll('[data-view]').forEach((v) => v.classList.toggle('hide', v.dataset.view !== (mod ? mod.id : 'home')));
+    $('where').textContent = mod ? mod.title : 'Home';
+    renderMenu(mod ? mod.id : null);
+    $('side').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false');
+    if (mod && mod.id === 'generate') { resetReplace(); openTab('replace'); }
+    if (!mod) renderHome();
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', route);
+
+  $('changeDiv').addEventListener('click', () => { location.hash = ''; showWelcome(); });
+  $('menuBtn').addEventListener('click', () => {
+    const open = $('side').classList.toggle('open');
+    $('menuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+
+  /* ---------- sign in / out ---------- */
+  async function enterApp() {
+    let res;
+    try { res = await sb.rpc('admin_me'); } catch (e) { res = { error: e || new Error('Failed to fetch') }; }
+    const { data, error } = res;
+    if (error) {
+      try { await sb.auth.signOut(); } catch (e) { /* ignore */ }
+      showLogin();
+      say($('loginMsg'), 'bad', friendly(error));
+      return;
+    }
+    me = data;
+    const saved = readDiv();
+    if (saved && divInfo(saved)) chooseDivision(saved); else showWelcome();
+  }
+
+  $('loginForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const problem = connectionProblem();
+    if (problem) { say($('loginMsg'), 'bad', problem); return; }
+    say($('loginMsg'), 'warn', 'Signing in...');
+    $('loginBtn').disabled = true;
+    let error = null;
+    try {
+      ({ error } = await sb.auth.signInWithPassword({
+        email: $('email').value.trim(), password: $('password').value
+      }));
+    } catch (e) { error = e || new Error('Failed to fetch'); }
+    $('loginBtn').disabled = false;
+    if (error) { say($('loginMsg'), 'bad', describeAuthError(error)); return; }
+    $('password').value = '';
+    say($('loginMsg'), 'ok', '');
+    storeDiv(null);                       // a fresh sign-in always starts with the greeting card
+    await enterApp();
+  });
+
+  async function doSignOut() {
+    try { await sb.auth.signOut(); } catch (e) { /* still leave the screen */ }
+    me = null; $('who').textContent = ''; storeDiv(null);
+    location.hash = ''; showLogin();
+  }
+  $('signOut').addEventListener('click', doSignOut);
+  $('welcomeOut').addEventListener('click', doSignOut);
+
+  /* ---------- tabs ---------- */
+  function openTab(which) {
+    show('paneReplace', which === 'replace'); show('paneHistory', which === 'history');
+    $('tabReplace').classList.toggle('on', which === 'replace');
+    $('tabHistory').classList.toggle('on', which === 'history');
+    if (which === 'history') loadHistory();
+  }
+  $('tabReplace').addEventListener('click', () => openTab('replace'));
+  $('tabHistory').addEventListener('click', () => openTab('history'));
+
+  /* ---------- search ---------- */
+  $('searchForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const q = $('q').value.trim();
+    clear($('hits')); say($('searchMsg'), 'warn', 'Searching...');
+    const { data, error } = await sb.rpc('admin_search_users', { p_query: q });
+    if (error) { say($('searchMsg'), 'bad', friendly(error)); return; }
+    if (!data.length) { say($('searchMsg'), 'warn', 'Nobody found in your team for "' + q + '".'); return; }
+    say($('searchMsg'), 'ok', data.length + (data.length === 50 ? '+ ' : ' ') + 'found. Tap the person to replace.');
+    data.forEach((u) => {
+      const b = el('button', { type: 'button', class: 'hit' }, [
+        el('span', { text: (u.dsa_name || '-') }),
+        el('span', { class: 'tag', text: u.designation || '' }),
+        el('small', { text: [u.dsa_hq, u.username, u.is_active ? '' : 'inactive'].filter(Boolean).join(' · ') })
+      ]);
+      b.addEventListener('click', () => pick(u));
+      $('hits').append(b);
+    });
+  });
+
+  /* ---------- pick a person ---------- */
+  const DEFAULT_TEAM = {            // which team columns usually belong to this post
+    'ASM': [1, 0], 'SRASM': [1, 0], 'ASA': [1, 0],
+    'RSM': [0, 1], 'SRRSM': [0, 1], 'DYRSM': [0, 1],
+    'DSM': [1, 1], 'RSA': [1, 1], 'SM': [1, 1]
+  };
+  const postKey = (d) => String(d || '').toUpperCase().replace(/[\s.]/g, '');
+  function pick(u) {
+    picked = u; previewKey = null;
+    const d = $('current'); clear(d);
+    [['Name', u.dsa_name], ['Designation', u.designation], ['H.Q.', u.dsa_hq], ['Zone', u.zone],
+     ['Username', u.username], ['E-mail', u.dsa_email],
+     ['ASM', [u.asm_name, u.asm_email].filter(Boolean).join(' · ')],
+     ['RSM', [u.rsm_name, u.rsm_email].filter(Boolean).join(' · ')],
+     ['ZTM', [u.ztm_name, u.ztm_email].filter(Boolean).join(' · ')]
+    ].forEach(([k, v]) => { d.append(el('dt', { text: k }), el('dd', { text: v || '-' })); });
+
+    ['nUser', 'nPass', 'nName', 'nEmail'].forEach((i) => { $(i).value = ''; });
+    const def = DEFAULT_TEAM[postKey(u.designation)] || [0, 0];
+    $('asmTeam').checked = !!def[0]; $('rsmTeam').checked = !!def[1];
+    const isTeamLead = def[0] || def[1];
+    show('teamBox', true);
+    $('teamHint').textContent = isTeamLead
+      ? 'Ticked automatically for a ' + u.designation + '. Untick if this person has no team rows.'
+      : 'Normally not needed for a ' + (u.designation || 'this post') + '. Tick only if he also appears as ASM/RSM on other rows.';
+    say($('formMsg'), 'ok', '');
+    const isVac = /^VACANT/i.test(u.username || '');
+    $('leftBtn').textContent = u.is_active ? 'Mark as left (make VACANT)'
+      : (isVac ? 'Undo "left" - bring the previous person back' : 'Enable this login again');
+    $('leftBtn').className = u.is_active ? 'danger' : '';
+    show('leftBtn', u.is_active || isVac || !u.is_active);
+    if (isVac) say($('formMsg'), 'warn', 'This H.Q. is VACANT. Enter the new person below to fill it.');
+    else if (!u.is_active) say($('formMsg'), 'warn', 'This person is currently DISABLED.');
+    show('editCard', true); show('confirmCard', false); show('resultCard', false);
+    $('editCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  $('genPass').addEventListener('click', () => {
+    const a = new Uint32Array(1); crypto.getRandomValues(a);
+    $('nPass').value = String(1000 + (a[0] % 9000));
+    previewKey = null;
+  });
+  $('editCard').addEventListener('input', () => say($('formMsg'), 'ok', ''));
+  $('cancelBtn').addEventListener('click', resetReplace);
+  $('backBtn').addEventListener('click', () => { show('confirmCard', false); show('editCard', true); });
+  $('doneBtn').addEventListener('click', () => { resetReplace(); $('q').focus(); });
+
+  $('leftBtn').addEventListener('click', async () => {
+    if (!picked) return;
+    const turnOn = !picked.is_active;
+    $('leftBtn').disabled = true;
+    try {
+      const { data: d, error: e1 } = await sb.rpc('admin_set_active', { p_username: picked.username, p_active: turnOn, p_dry_run: true });
+      if (e1) { say($('formMsg'), 'bad', friendly(e1)); return; }
+      const q = turnOn
+        ? 'Bring back ' + d.name + (d.restore_username ? ' (' + d.restore_username + ')' : '') + ' on ' + (d.hq || '') + '?'
+        : 'Mark ' + d.name + ' (' + (d.designation || '') + ', ' + (d.hq || '') + ') as LEFT?\n\nThe row becomes ' + d.vacant_username + ' / password VACANT / ' + d.vacant_name + ' and is switched off. No e-mail will go to him.' +
+          (d.team_rows > 0 ? '\n\n' + d.team_rows + ' active person(s) still list him as ASM/RSM. They will have no manager until a new person is added on his row.' : '');
+      if (!window.confirm(q)) return;
+      const { error: e2 } = await sb.rpc('admin_set_active', { p_username: picked.username, p_active: turnOn, p_dry_run: false });
+      if (e2) { say($('formMsg'), 'bad', friendly(e2)); return; }
+      const nm = picked.dsa_name;
+      resetReplace();
+      say($('searchMsg'), 'ok', nm + (turnOn ? ' is enabled again.' : ' is marked as left (row is now VACANT). Search the H.Q. again to see it.'));
+    } finally { $('leftBtn').disabled = false; }
+  });
+
+  function resetReplace() {
+    picked = null; previewKey = null; lastResult = null;
+    show('editCard', false); show('confirmCard', false); show('resultCard', false);
+    clear($('hits')); say($('searchMsg'), 'ok', '');
+  }
+
+  function formValues() {
+    return {
+      user: $('nUser').value.trim(), pass: $('nPass').value, name: $('nName').value.replace(/\s+/g, ' ').trim(),
+      email: $('nEmail').value.trim().toLowerCase(), asm: $('asmTeam').checked, rsm: $('rsmTeam').checked
+    };
+  }
+  function validate(v) {
+    if (!/^[0-9]{10}$/.test(v.user)) return ERR.bad_username;
+    if (v.pass.length < 4 || v.pass.length > 32) return ERR.bad_password;
+    if (v.name.length < 2 || v.name.length > 80) return ERR.bad_name;
+    if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(v.email)) return ERR.bad_email;
+    return null;
+  }
+  function callReplace(v, dry) {
+    return sb.rpc('admin_replace_user', {
+      p_old_username: picked.username, p_new_username: v.user, p_new_password: v.pass,
+      p_new_name: v.name, p_new_email: v.email,
+      p_update_asm_team: v.asm, p_update_rsm_team: v.rsm, p_dry_run: dry
+    });
+  }
+
+  /* ---------- step 2 -> 3: dry run ---------- */
+  $('previewBtn').addEventListener('click', async () => {
+    const v = formValues(); const bad = validate(v);
+    if (bad) { say($('formMsg'), 'bad', bad); return; }
+    say($('formMsg'), 'warn', 'Checking...');
+    const { data, error } = await callReplace(v, true);
+    if (error) { say($('formMsg'), 'bad', friendly(error)); return; }
+    say($('formMsg'), 'ok', '');
+    previewKey = JSON.stringify([picked.username, v]);
+
+    const b = $('confirmBody'); clear(b);
+    const dl = el('dl');
+    [['Post', (picked.designation || '') + ' · ' + (picked.dsa_hq || '')],
+     ['Replacing', picked.dsa_name + '  (' + picked.username + ')'],
+     ['New name', v.name], ['New e-mail', v.email],
+     ['New username', v.user], ['New password', v.pass]
+    ].forEach(([k, t]) => dl.append(el('dt', { text: k }), el('dd', { text: t, class: k === 'New password' ? 'pw' : '' })));
+    b.append(dl);
+
+    const lines = ['The old username and password stop working immediately.'];
+    if (v.asm) lines.push(data.asm_rows + ' other row(s) will show the new person as ASM.');
+    if (v.rsm) lines.push(data.rsm_rows + ' other row(s) will show the new person as RSM.');
+    if (picked.designation && /DSA/i.test(picked.designation) && (v.asm || v.rsm))
+      lines.push('Note: you ticked team rows for a DSA. Check this is intended.');
+    if ((v.asm && data.asm_rows === 0) || (v.rsm && data.rsm_rows === 0))
+      lines.push('Warning: no other rows matched the old name and e-mail, so nothing will change on team rows.');
+    lines.forEach((t) => b.append(el('div', { class: 'msg ' + (/Warning|Note/.test(t) ? 'warn' : 'ok'), text: t })));
+
+    const plan = data.mail || [];
+    const who = plan.filter((m) => m.email);
+    b.append(el('p', { class: 'muted', text: who.length
+      ? 'E-mail will be sent from the script owner\'s Gmail to: ' + who.map((m) => m.role + ' ' + (m.name || '') + ' <' + m.email + '>').join(', ') + '.'
+      : 'Nobody has a valid active e-mail address, so no e-mail can be sent.' }));
+    plan.filter((m) => !m.email && (m.status === 'left' || m.status === 'no_email')).forEach((m) =>
+      b.append(el('div', { class: 'msg warn', text: m.status === 'left'
+        ? m.role + ' ' + m.name + ' has no active login (left / disabled). NO e-mail will go to him. Add the new ' + m.role + ' on that row (New login) so the next mail reaches him.'
+        : m.role + ' ' + (m.name || '') + ' has no valid e-mail address. No e-mail will go to him.' })));
+    show('editCard', false); show('confirmCard', true);
+  });
+
+  /* ---------- step 3: commit, then e-mail ---------- */
+  $('confirmBtn').addEventListener('click', async () => {
+    const v = formValues();
+    if (previewKey !== JSON.stringify([picked.username, v])) {
+      show('confirmCard', false); show('editCard', true);
+      say($('formMsg'), 'warn', 'Details changed. Please check the changes again.'); return;
+    }
+    $('confirmBtn').disabled = true; $('backBtn').disabled = true;
+    const { data, error } = await callReplace(v, false);
+    $('confirmBtn').disabled = false; $('backBtn').disabled = false;
+    show('confirmCard', false); show('resultCard', true);
+    const out = $('resultBody'); clear(out); $('resendBtn').classList.add('hide');
+    if (error) { out.append(el('div', { class: 'msg bad', text: 'Not changed. ' + friendly(error) })); return; }
+
+    lastResult = { id: data.replacement_id };
+    out.append(el('div', { class: 'msg ok', text: 'Done. ' + v.name + ' now has this login. The old username and password no longer work.' }));
+    if (v.asm || v.rsm) out.append(el('div', { class: 'msg ok', text:
+      'Team rows updated: ASM ' + data.asm_rows + ', RSM ' + data.rsm_rows + '.' }));
+    picked = null;
+    await sendMail(false);
+  });
+
+  async function sendMail(resend) {
+    const out = $('resultBody');
+    const note = el('div', { class: 'msg warn', text: 'Sending e-mail...' }); out.append(note);
+    let msg, kind = 'bad';
+    try {
+      const { data: s } = await sb.auth.getSession();
+      const token = s && s.session ? s.session.access_token : '';
+      if (!token) throw new Error('Session expired. Sign in again.');
+      if (/PASTE-YOUR/.test(APPS_SCRIPT_URL)) throw new Error('APPS_SCRIPT_URL is not set in index.html.');
+      const r = await fetch(APPS_SCRIPT_URL, {            // text/plain => no CORS preflight
+        method: 'POST', body: JSON.stringify({ access_token: token, replacement_id: lastResult.id, resend: !!resend })
+      });
+      const j = await r.json();
+      if (j.ok) { kind = 'ok'; msg = j.already_sent ? 'E-mail was already sent earlier.' :
+        'E-mail sent to: ' + (j.sent_to || []).join(', '); }
+      else msg = 'E-mail not sent: ' + (j.error || 'unknown error');
+    } catch (e) { msg = 'E-mail not sent: ' + (e && e.message ? e.message : e); }
+    note.remove();
+    out.append(el('div', { class: 'msg ' + kind, text: msg }));
+    $('resendBtn').classList.toggle('hide', kind === 'ok');   // offer Resend only when sending failed
+  }
+  $('resendBtn').addEventListener('click', async () => {
+    $('resendBtn').disabled = true; await sendMail(true); $('resendBtn').disabled = false;
+  });
+
+  /* ---------- history + undo ---------- */
+  function undoCell(r) {
+    const td = el('td');
+    if (r.undone_at) {
+      td.append(el('span', { class: 'muted', text: 'Undone by ' + (r.undone_by || '-') + ', ' + new Date(r.undone_at).toLocaleString() }));
+      return td;
+    }
+    if (!r.can_undo) {
+      td.append(el('span', { class: 'muted', text: 'Not possible',
+        title: 'Older entry, or this person was changed again later (undo the newer change first).' }));
+      return td;
+    }
+    const start = el('button', { type: 'button', class: 'small', text: 'Undo' });
+    start.addEventListener('click', () => {
+      clear(td);
+      const yes = el('button', { type: 'button', class: 'small danger', text: 'Yes, undo' });
+      const no = el('button', { type: 'button', class: 'small', text: 'Keep it' });
+      no.addEventListener('click', () => { clear(td); td.append(start); });
+      yes.addEventListener('click', async () => {
+        yes.disabled = true; no.disabled = true;
+        const { error } = await sb.rpc('admin_undo_replacement', { p_id: r.id });
+        if (error) { await loadHistory(); say($('historyMsg'), 'bad', 'Not undone. ' + friendly(error)); return; }
+        await loadHistory('Undone. ' + (r.old_name || r.old_username) + ' (' + r.old_username + ') has the old login back and ' +
+          (r.new_name || r.new_username) + '\'s login is removed. No e-mail was sent, so tell the ASM, RSM and ZTM if they already received one.');
+      });
+      td.append(el('div', { class: 'undobox' }, [
+        el('span', { text: 'Put back ' + (r.old_name || r.old_username) + ' and remove ' + (r.new_name || r.new_username) + '?' }),
+        el('div', { class: 'row' }, [yes, no])
+      ]));
+    });
+    td.append(start);
+    return td;
+  }
+
+  async function loadHistory(okText) {
+    const tb = $('historyTable').querySelector('tbody'); clear(tb);
+    say($('historyMsg'), 'warn', 'Loading...');
+    const { data, error } = await sb.rpc('admin_list_replacements', { p_limit: 50 });
+    if (error) { say($('historyMsg'), 'bad', friendly(error)); return; }
+    say($('historyMsg'), 'ok', okText || '');
+    $('historyTable').classList.toggle('hide', !data.length);
+    if (!data.length) say($('historyMsg'), 'warn', 'No replacements yet.');
+    data.forEach((r) => {
+      tb.append(el('tr', { class: r.undone_at ? 'undone' : '' }, [
+        el('td', { text: new Date(r.created_at).toLocaleString() }),
+        el('td', { text: r.admin_email }),
+        el('td', { text: [r.designation, r.hq].filter(Boolean).join(' · ') }),
+        el('td', { class: 'nm', text: (r.old_name || '-') + ' (' + r.old_username + ')' }),
+        el('td', { class: 'nm', text: (r.new_name || '-') + ' (' + r.new_username + ')' }),
+        el('td', { text: 'ASM ' + r.asm_rows_updated + ' / RSM ' + r.rsm_rows_updated }),
+        el('td', { text: r.email_status + (r.email_error ? ': ' + r.email_error : '') }),
+        undoCell(r)
+      ]));
+    });
+  }
+
+  /* ---------- start ---------- */
+  (async function init() {
+    if (!sb) { showLogin(); return; }
+    try {
+      const { data } = await sb.auth.getSession();
+      if (data && data.session) await enterApp(); else showLogin();
+    } catch (e) { showLogin(); }
+  })();
+})();
+</script>
+</body>
+</html>
