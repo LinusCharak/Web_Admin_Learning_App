@@ -954,7 +954,7 @@ const PHYTO_KEY = 'sb_publishable_86l7YBH9D-etstBRuIJFrg_Qf5vEpUz';
 
   async function loadTests(okText) {
     clear($('testList')); show('testForm', false);
-    if (!sbP || !phytoOk) { say($('testsMsg'), 'bad', 'Not signed in to Phytonova.'); return; }
+    if (!sbP || !phytoOk) { say($('testsMsg'), 'bad', 'Not signed in to Phytonova. ' + (phytoWhy || 'No Phytonova session: use Sign out, then sign in again with your e-mail and password.')); return; }
     say($('testsMsg'), 'warn', 'Loading...');
     const [t, p] = await Promise.all([sbP.rpc('admin_quiz_tests_list'), sbP.rpc('admin_quiz_products')]);
     if (t.error || p.error) { say($('testsMsg'), 'bad', friendly(t.error || p.error)); return; }
