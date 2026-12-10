@@ -467,6 +467,7 @@ const PHYTO_KEY = 'sb_publishable_86l7YBH9D-etstBRuIJFrg_Qf5vEpUz';
     ? window.supabase.createClient(PHYTO_URL, PHYTO_KEY, { auth: { persistSession: true, autoRefreshToken: true } })
     : null;
   let phytoOk = false;                       // signed in to Phytonova as an admin
+  let phytoWhy = '';                         // why Phytonova is not connected (shown to the admin)
 
   (function paintStatus() {
     const ok = configured && libLoaded;
@@ -632,8 +633,15 @@ const PHYTO_KEY = 'sb_publishable_86l7YBH9D-etstBRuIJFrg_Qf5vEpUz';
     }
     me = data;
     phytoOk = false;
-    if (sbP) { try { const r = await sbP.rpc('admin_me'); phytoOk = !r.error; } catch (e) { phytoOk = false; } }
+    if (sbP) {
+      try {
+        const r = await sbP.rpc('admin_me'); phytoOk = !r.error;
+        if (r.error) phytoWhy = (phytoWhy ? phytoWhy + ' | ' : '') + 'admin_me said: ' + r.error.message;
+        else phytoWhy = '';
+      } catch (e) { phytoOk = false; phytoWhy = 'Could not reach Phytonova: ' + (e && e.message ? e.message : e); }
+    }
     const pd = divInfo('phyto'); pd.ready = phytoOk; pd.note = phytoOk ? 'Ready' : 'Not connected yet';
+    if (!phytoOk) pd.help = (phytoWhy || 'No Phytonova session. Sign out and sign in again.') + '  (Ask Linus if this does not make sense.)';
     const saved = readDiv();
     if (saved && divInfo(saved)) chooseDivision(saved); else showWelcome();
   }
@@ -651,7 +659,10 @@ const PHYTO_KEY = 'sb_publishable_86l7YBH9D-etstBRuIJFrg_Qf5vEpUz';
       }));
     } catch (e) { error = e || new Error('Failed to fetch'); }
     if (!error && sbP) {                  // same e-mail + password on the Phytonova project (optional)
-      try { await sbP.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value }); } catch (e) { /* Phytonova just stays disconnected */ }
+      try {
+        const r = await sbP.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+        phytoWhy = r.error ? ('Phytonova sign-in said: ' + r.error.message) : '';
+      } catch (e) { phytoWhy = 'Phytonova sign-in failed: ' + (e && e.message ? e.message : e); }
     }
     $('loginBtn').disabled = false;
     if (error) { say($('loginMsg'), 'bad', describeAuthError(error)); return; }
