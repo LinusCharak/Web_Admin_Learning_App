@@ -200,7 +200,7 @@
     </div>
     <ul class="apps" aria-label="Apps managed from this portal">
       <li><span class="dot off" id="pgcDot" aria-hidden="true"></span><b>Pharma Game Changer</b><span class="st" id="pgcStatus">Checking</span></li>
-      <li><span class="dot off" aria-hidden="true"></span><b>Phytonova</b><span class="st">Not connected yet</span></li>
+      <li><span class="dot live" aria-hidden="true"></span><b>Phytonova</b><span class="st">Quiz tests</span></li>
     </ul>
     <small>For NTM and ZTM accounts only.</small>
   </aside>
@@ -352,6 +352,40 @@
           </div>
         </div>
       </section>
+
+      <!-- Function: multi-product quiz tests (Phytonova) -->
+      <section data-view="tests" class="hide">
+        <h2 class="view">Quiz tests (multi-product)</h2>
+        <p class="muted" style="margin:0 0 12px">A test mixes questions from two or more products. Active tests appear as tiles at the top of the Quiz list in the Phytonova app. Changes show the next time a user opens the Quiz list. Questions are shared equally across the chosen products.</p>
+        <div id="testsMsg"></div>
+        <div class="card">
+          <h3>Tests</h3>
+          <div id="testList"></div>
+          <p><button class="primary" type="button" id="newTest">+ New test</button></p>
+        </div>
+        <div class="card hide" id="testForm">
+          <h3 id="testFormTitle">New test</h3>
+          <div class="grid2">
+            <div><label for="tName">Test name (shown in the app)</label>
+              <input id="tName" type="text" maxlength="60" autocomplete="off" placeholder="e.g. Gut and skin combo"></div>
+            <div><label for="tSort">Position (0 = first)</label>
+              <input id="tSort" type="text" inputmode="numeric" maxlength="4" value="0"></div>
+            <div><label for="tTotal">Total questions (blank = use the normal setting)</label>
+              <input id="tTotal" type="text" inputmode="numeric" maxlength="3" placeholder="blank"></div>
+            <div><label for="tSecs">Seconds per question (blank = normal setting)</label>
+              <input id="tSecs" type="text" inputmode="numeric" maxlength="3" placeholder="blank"></div>
+          </div>
+          <label class="check"><input type="checkbox" id="tActive" checked><span>Active (visible in the app)</span></label>
+          <label>Products in this test (tick two or more)</label>
+          <div id="tProducts" class="overflow"></div>
+          <div id="testFormMsg"></div>
+          <p class="row">
+            <button class="primary" type="button" id="saveTest">Save test</button>
+            <button type="button" id="cancelTest">Cancel</button>
+            <button type="button" id="deleteTest" class="danger hide" style="margin-left:auto">Delete test</button>
+          </p>
+        </div>
+      </section>
     </main>
   </div>
 </div>
@@ -361,6 +395,9 @@
 const SUPABASE_URL    = 'https://pjefycpryziesbnwftqo.supabase.co';        // https://xxxx.supabase.co
 const SUPABASE_KEY    = 'sb_publishable_bIyjK3mWjiCbCrzOASiFaQ_WTh_q71z';     // publishable / anon key ONLY
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9GASwMUNXXP81E7VKFGYQfU3hEFfhm-dJ6gUMCHe9ll-mNv06gpAcmMipEx_aVnuZ/exec';// .../exec
+// Phytonova project (publishable key only)
+const PHYTO_URL = 'https://dlgtbuqfiupdbhjzxwrf.supabase.co';
+const PHYTO_KEY = 'sb_publishable_86l7YBH9D-etstBRuIJFrg_Qf5vEpUz';
 /* ========================================================== */
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
@@ -403,12 +440,18 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9GASwMUNXXP81
     already_undone: 'This change was already undone.',
     username_in_use: 'The old mobile number is now used by another login, so this cannot be undone.',
     cannot_undo_old_entry: 'This is an older entry made before Undo existed, so it cannot be undone.',
-    replacement_not_found: 'That history entry was not found. Refresh the History tab.'
+    replacement_not_found: 'That history entry was not found. Refresh the History tab.',
+    need_two_products: 'Pick at least two products for a test.',
+    unknown_product: 'One of the chosen products is not in the quiz list.',
+    name_clashes_with_product: 'A test cannot have the same name as a product. Choose another name.',
+    name_taken: 'Another test already has this name.',
+    test_not_found: 'That test no longer exists. Refresh the list.',
+    bad_name: 'Please enter a name (2 to 60 characters).'
   };
   function friendly(e) {
     const m = (e && e.message) ? String(e.message) : String(e || '');
     if (/failed to fetch|networkerror|network request|load failed/i.test(m)) return 'Could not reach Supabase. Check the internet connection and try again.';
-    if (/could not find the function|PGRST202/i.test(m)) return 'The admin functions are not installed in Supabase yet. Run admin_replacement.sql in the Supabase SQL Editor.';
+    if (/could not find the function|PGRST202/i.test(m)) return 'The admin functions are not installed in Supabase yet. Run the admin SQL file (admin_replacement.sql, or phytonova_quiz_tests_admin.sql for Phytonova) in the Supabase SQL Editor.';
     for (const k of Object.keys(ERR)) if (m.includes(k)) return ERR[k];
     return 'Something went wrong: ' + m;
   }
@@ -419,6 +462,11 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9GASwMUNXXP81
   const sb = (configured && libLoaded)
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } })
     : null;
+
+  const sbP = (libLoaded && /^https:\/\/\S+$/.test(PHYTO_URL))
+    ? window.supabase.createClient(PHYTO_URL, PHYTO_KEY, { auth: { persistSession: true, autoRefreshToken: true } })
+    : null;
+  let phytoOk = false;                       // signed in to Phytonova as an admin
 
   (function paintStatus() {
     const ok = configured && libLoaded;
@@ -454,12 +502,15 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9GASwMUNXXP81
   /* ---------- divisions, modules and routing ---------- */
   const DIVISIONS = [
     { id: 'pharma', name: 'Pharma',    app: 'Pharma Game Changer app', ready: true,  note: 'Ready' },
-    { id: 'phyto',  name: 'Phytonova', app: 'Phytonova app',           ready: false, note: 'Not connected yet' }
+    { id: 'phyto',  name: 'Phytonova', app: 'Phytonova app',           ready: false, note: 'Not connected yet',
+      help: 'Could not sign in to Phytonova with this e-mail. Ask Linus to add you as a user and in admin_users in the Phytonova Supabase project.' }
   ];
   // To add a function to the portal: add one row here and one <section data-view="id"> below.
   const MODULES = [
     { id: 'generate', mark: 'G', title: 'Generate user ID & password', divs: ['pharma'], ready: true,
       desc: 'Give a new team member a username and password on the row of the person he replaces.' },
+    { id: 'tests', mark: 'T', title: 'Quiz tests (multi-product)', divs: ['phyto'], ready: true,
+      desc: 'Combine two or more products into one named test. It appears in the Phytonova app Quiz list.' },
     { id: 'quiz',  mark: 'Q', title: 'Take quiz',       divs: ['pharma'], ready: false },
     { id: 'track', mark: 'D', title: 'Track user data', divs: ['pharma'], ready: false }
   ];
@@ -530,7 +581,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9GASwMUNXXP81
     const list = $('moduleList'); clear(list);
     const d = divInfo(division);
     if (d && !d.ready) {
-      list.append(el('div', { class: 'msg warn', text: d.name + ' is not connected to this portal yet. Its functions will appear here once it is set up.' }));
+      list.append(el('div', { class: 'msg warn', text: d.help || (d.name + ' is not connected to this portal yet. Its functions will appear here once it is set up.') }));
       return;
     }
     visibleModules().forEach((m) => {
@@ -556,6 +607,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9GASwMUNXXP81
     renderMenu(mod ? mod.id : null);
     $('side').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false');
     if (mod && mod.id === 'generate') { resetReplace(); openTab('replace'); }
+    if (mod && mod.id === 'tests') { loadTests(); }
     if (!mod) renderHome();
     window.scrollTo(0, 0);
   }
@@ -579,6 +631,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9GASwMUNXXP81
       return;
     }
     me = data;
+    phytoOk = false;
+    if (sbP) { try { const r = await sbP.rpc('admin_me'); phytoOk = !r.error; } catch (e) { phytoOk = false; } }
+    const pd = divInfo('phyto'); pd.ready = phytoOk; pd.note = phytoOk ? 'Ready' : 'Not connected yet';
     const saved = readDiv();
     if (saved && divInfo(saved)) chooseDivision(saved); else showWelcome();
   }
@@ -595,6 +650,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9GASwMUNXXP81
         email: $('email').value.trim(), password: $('password').value
       }));
     } catch (e) { error = e || new Error('Failed to fetch'); }
+    if (!error && sbP) {                  // same e-mail + password on the Phytonova project (optional)
+      try { await sbP.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value }); } catch (e) { /* Phytonova just stays disconnected */ }
+    }
     $('loginBtn').disabled = false;
     if (error) { say($('loginMsg'), 'bad', describeAuthError(error)); return; }
     $('password').value = '';
@@ -605,6 +663,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9GASwMUNXXP81
 
   async function doSignOut() {
     try { await sb.auth.signOut(); } catch (e) { /* still leave the screen */ }
+    try { if (sbP) await sbP.auth.signOut(); } catch (e) { /* ignore */ }
     me = null; $('who').textContent = ''; storeDiv(null);
     location.hash = ''; showLogin();
   }
@@ -877,6 +936,77 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9GASwMUNXXP81
       ]));
     });
   }
+
+  /* ---------- quiz tests (Phytonova project) ---------- */
+  let testEditId = null, testProducts = [];
+  const num = (v) => { const t = String(v || '').trim(); return t === '' ? null : parseInt(t, 10); };
+
+  async function loadTests(okText) {
+    clear($('testList')); show('testForm', false);
+    if (!sbP || !phytoOk) { say($('testsMsg'), 'bad', 'Not signed in to Phytonova.'); return; }
+    say($('testsMsg'), 'warn', 'Loading...');
+    const [t, p] = await Promise.all([sbP.rpc('admin_quiz_tests_list'), sbP.rpc('admin_quiz_products')]);
+    if (t.error || p.error) { say($('testsMsg'), 'bad', friendly(t.error || p.error)); return; }
+    say($('testsMsg'), 'ok', okText || '');
+    testProducts = p.data || [];
+    const box = $('testList');
+    if (!t.data.length) box.append(el('p', { class: 'muted', text: 'No tests yet. Tap "+ New test".' }));
+    t.data.forEach((x) => {
+      const b = el('button', { type: 'button', class: 'hit' }, [
+        el('span', { text: x.name }),
+        el('span', { class: 'tag', text: x.is_active ? 'active' : 'hidden' }),
+        el('small', { text: x.products.join(' + ') + ' · ' + (x.total_questions ? x.total_questions + ' questions' : 'normal question count') })
+      ]);
+      b.addEventListener('click', () => editTest(x));
+      box.append(b);
+    });
+  }
+
+  function editTest(x) {
+    testEditId = x ? x.id : null;
+    $('testFormTitle').textContent = x ? 'Edit test' : 'New test';
+    $('tName').value = x ? x.name : '';
+    $('tSort').value = x ? String(x.sort_order) : '0';
+    $('tTotal').value = x && x.total_questions ? String(x.total_questions) : '';
+    $('tSecs').value = x && x.seconds_per_question ? String(x.seconds_per_question) : '';
+    $('tActive').checked = x ? !!x.is_active : true;
+    const sel = new Set(x ? x.products : []);
+    const box = $('tProducts'); clear(box);
+    testProducts.forEach((p) => {
+      const cb = el('input', { type: 'checkbox', value: p.category });
+      cb.checked = sel.has(p.category);
+      box.append(el('label', { class: 'check' }, [cb,
+        el('span', { text: p.category + '  (' + p.question_count + ' questions loaded)' + (Number(p.question_count) === 0 ? '  - no questions yet' : '') })]));
+    });
+    say($('testFormMsg'), 'ok', '');
+    show('deleteTest', !!x); show('testForm', true);
+    $('testForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('newTest').addEventListener('click', () => editTest(null));
+  $('cancelTest').addEventListener('click', () => show('testForm', false));
+
+  $('saveTest').addEventListener('click', async () => {
+    const prods = Array.from($('tProducts').querySelectorAll('input:checked')).map((i) => i.value);
+    const total = num($('tTotal').value), secs = num($('tSecs').value), sort = num($('tSort').value) || 0;
+    if (prods.length < 2) { say($('testFormMsg'), 'bad', ERR.need_two_products); return; }
+    if (total !== null && (isNaN(total) || total < 2 || total > 200)) { say($('testFormMsg'), 'bad', 'Total questions must be 2 to 200, or blank.'); return; }
+    if (secs !== null && (isNaN(secs) || secs < 5 || secs > 600)) { say($('testFormMsg'), 'bad', 'Seconds per question must be 5 to 600, or blank.'); return; }
+    $('saveTest').disabled = true; say($('testFormMsg'), 'warn', 'Saving...');
+    const { error } = await sbP.rpc('admin_quiz_test_save', {
+      p_id: testEditId, p_name: $('tName').value, p_active: $('tActive').checked, p_sort: sort,
+      p_total: total, p_seconds: secs, p_products: prods });
+    $('saveTest').disabled = false;
+    if (error) { say($('testFormMsg'), 'bad', friendly(error)); return; }
+    await loadTests('Saved. The test will show in the app the next time the Quiz list is opened.');
+  });
+
+  $('deleteTest').addEventListener('click', async () => {
+    if (testEditId === null) return;
+    if (!window.confirm('Delete this test? Product quizzes and their questions are not affected.')) return;
+    const { error } = await sbP.rpc('admin_quiz_test_delete', { p_id: testEditId });
+    if (error) { say($('testFormMsg'), 'bad', friendly(error)); return; }
+    await loadTests('Test deleted.');
+  });
 
   /* ---------- start ---------- */
   (async function init() {
